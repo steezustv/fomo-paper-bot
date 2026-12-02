@@ -192,7 +192,7 @@ def full_evaluation(token: Dict, balance: float) -> Dict:
         return results
     
     # 2. Auditor
-    aud_ok, aud_reasons = auditor_auditor_check(token)
+    aud_ok, aud_reasons = auditor_check(token)
     results["agent_results"]["auditor"] = {"passed": aud_ok, "reasons": aud_reasons}
     if not aud_ok:
         results["kill_reasons"].extend(["Auditor: " + r for r in aud_reasons])
