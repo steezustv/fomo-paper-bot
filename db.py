@@ -7,6 +7,7 @@ import json
 from datetime import datetime, timezone
 from config import DB_FILE
 
+
 async def init_db():
     async with aiosqlite.connect(DB_FILE) as db:
         await db.execute("""
@@ -28,7 +29,7 @@ async def init_db():
                 stop_price REAL,
                 trail_pct REAL,
                 strategy TEXT,
-                status TEXT DEFAULT 'open',  -- open, closed
+                status TEXT DEFAULT 'open',
                 entry_time TEXT NOT NULL,
                 exit_time TEXT,
                 exit_price REAL,
@@ -41,14 +42,13 @@ async def init_db():
             CREATE TABLE IF NOT EXISTS journal (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 ts TEXT NOT NULL,
-                event_type TEXT NOT NULL,  -- scan, pass, kill, entry, exit, info
+                event_type TEXT NOT NULL,
                 mint TEXT,
                 symbol TEXT,
                 message TEXT,
                 data TEXT
             )
         """)
-        # Initialize balance if empty
         async with db.execute("SELECT COUNT(*) FROM portfolio") as cursor:
             row = await cursor.fetchone()
             if row[0] == 0:
@@ -122,8 +122,7 @@ async def log_event(event_type: str, message: str, mint=None, symbol=None, data=
 async def get_recent_journal(limit=50):
     async with aiosqlite.connect(DB_FILE) as db:
         db.row_factory = aiosqlite.Row
-        async with db.execute(
-            "SELECT * FROM journal ORDER BY id DESC LIMIT ?", (limit,)
-        ) as cursor:
+        query = "SELECT * FROM journal ORDER BY id DESC LIMIT ?"
+        async with db.execute(query, (limit,)) as cursor:
             rows = await cursor.fetchall()
             return [dict(row) for row in rows]
