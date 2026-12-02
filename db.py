@@ -118,11 +118,3 @@ async def log_event(event_type: str, message: str, mint=None, symbol=None, data=
         """, (now, event_type, mint, symbol, message, data_str))
         await db.commit()
 
-
-async def get_recent_journal(limit=50):
-    async with aiosqlite.connect(DB_FILE) as db:
-        db.row_factory = aiosqlite.Row
-        query = "SELECT * FROM journal ORDER BY id DESC LIMIT ?"
-        async with db.execute(query, (limit,)) as cursor:
-            rows = await cursor.fetchall()
-            return [dict(row) for row in rows]
