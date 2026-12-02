@@ -124,3 +124,6 @@ async def get_recent_journal(limit=50):
         db.row_factory = aiosqlite.Row
         async with db.execute(
             "SELECT * FROM journal ORDER BY id DESC LIMIT ?", (limit,)
+        ) as cursor:
+            rows = await cursor.fetchall()
+            return [dict(row) for row in rows]
