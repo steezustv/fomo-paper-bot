@@ -1,0 +1,6 @@
+paper_desk.db
+__pycache__/
+*.pyc
+.env
+.venv/
+journal.jsonl
