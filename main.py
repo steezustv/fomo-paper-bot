@@ -137,11 +137,20 @@ async def discover_and_evaluate(session: aiohttp.ClientSession):
                 continue
 
             info = await get_token_info_dexscreener(session, mint)
-            if not info:
-                continue
 
-            token = {**cand, **info}
-            token["mint"] = mint
+# Start with GeckoTerminal data
+token = dict(cand)
+token["mint"] = mint
+
+# Merge DexScreener data carefully (don't overwrite good liquidity with 0)
+if info:
+    for key, value in info.items():
+        if key == "liquidity_usd":
+            # Keep the higher liquidity value
+            current_liq = token.get("liquidity_usd") or 0
+            token["liquidity_usd"] = max(current_liq, value or 0)
+        else:
+            token[key] = value
 
             result = full_evaluation(token, balance)
             symbol = result.get("symbol") or "UNKNOWN"
