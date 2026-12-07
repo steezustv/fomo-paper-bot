@@ -26,11 +26,11 @@ def scanner_check(token: Dict) -> Tuple[bool, List[str]]:
     if h1_change > MAX_H1_CHANGE_PCT:
         reasons.append(f"1h change {h1_change:.0f}% > {MAX_H1_CHANGE_PCT}% (too extended)")
     
-    # Basic activity
-    buys = token.get("txns_1h_buys") or 0
-    sells = token.get("txns_1h_sells") or 0
-    if buys + sells < 10 and liq < 50000:
-        reasons.append("very low 1h activity")
+    # Basic activity - temporarily disabled for testing
+    # buys = token.get("txns_1h_buys") or 0
+    # sells = token.get("txns_1h_sells") or 0
+    # if buys + sells < 10 and liq < 50000:
+    #     reasons.append("very low 1h activity")
     
     passed = len(reasons) == 0
     return passed, reasons
