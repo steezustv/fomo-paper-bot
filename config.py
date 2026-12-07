@@ -9,7 +9,7 @@ RISK_PER_TRADE_PCT = 3.0           # Max risk per trade (% of free cash)
 STOP_PCT = 25.0                    # Default stop loss %
 TRAIL_PCT = 40.0                   # Trail after take
 TP_SELL_PCT = 50.0                 # Take 50% at 2x by default
-MAX_OPEN_POSITIONS = 3             # Max concurrent paper positions
+MAX_OPEN_POSITIONS = 5             # Max concurrent paper positions
 MAX_TICKET_USD = 25.0              # Soft cap per trade (original)
 MIN_TICKET_USD = 2.0               # FOMO minimum-style
 
