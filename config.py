@@ -14,9 +14,9 @@ MAX_TICKET_USD = 25.0              # Soft cap per trade (original)
 MIN_TICKET_USD = 2.0               # FOMO minimum-style
 
 # === SCANNER KILLS (hard filters) ===
-MIN_LIQUIDITY_USD = 20000          # Under this = kill
+MIN_LIQUIDITY_USD = 6000           # Temporarily lowered for testing
 MAX_TOP10_PCT = 25.0               # Top 10 holders over this = kill
-MAX_H1_CHANGE_PCT = 200.0          # +200% in 1h often too late
+MAX_H1_CHANGE_PCT = 350.0          # Temporarily more tolerant for testing
 MIN_POOL_AGE_MIN = 10              # Too new = snipers
 MAX_POOL_AGE_HOURS = 48            # Very old for most strats
 MIN_SCORE = 70                     # Analyst score threshold
