@@ -14,12 +14,12 @@ MAX_TICKET_USD = 25.0              # Soft cap per trade (original)
 MIN_TICKET_USD = 2.0               # FOMO minimum-style
 
 # === SCANNER KILLS (hard filters) ===
-MIN_LIQUIDITY_USD = 2000           # Very low for testing – so it can take trades
+MIN_LIQUIDITY_USD = 1000           # Very low for testing
 MAX_TOP10_PCT = 25.0               # Top 10 holders over this = kill
-MAX_H1_CHANGE_PCT = 500.0          # Allow more extended moves during testing
+MAX_H1_CHANGE_PCT = 1000.0         # Allow big moves during testing
 MIN_POOL_AGE_MIN = 10              # Too new = snipers
 MAX_POOL_AGE_HOURS = 48            # Very old for most strats
-MIN_SCORE = 55                     # Lower score requirement for testing
+MIN_SCORE = 40                     # Much lower score requirement
 
 # === AUDITOR ===
 HONEYPOT_TEST_USD = 5.0
