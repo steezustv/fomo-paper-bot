@@ -82,7 +82,7 @@ async def open_position(mint, symbol, name, entry_price, size_usd, tokens, stop_
     now = datetime.now(timezone.utc).isoformat()
     async with aiosqlite.connect(DB_FILE) as db:
         await db.execute("""
-            INSERT INTO positions 
+            INSERT INTO positions
             (mint, symbol, name, entry_price, size_usd, tokens, stop_price, trail_pct, strategy, status, entry_time, notes)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?)
         """, (mint, symbol, name, entry_price, size_usd, tokens, stop_price, trail_pct, strategy, now, notes))
@@ -101,7 +101,7 @@ async def close_position(position_id, exit_price, pnl_usd, pnl_pct, notes=""):
     now = datetime.now(timezone.utc).isoformat()
     async with aiosqlite.connect(DB_FILE) as db:
         await db.execute("""
-            UPDATE positions 
+            UPDATE positions
             SET status = 'closed', exit_time = ?, exit_price = ?, pnl_usd = ?, pnl_pct = ?, notes = ?
             WHERE id = ?
         """, (now, exit_price, pnl_usd, pnl_pct, notes, position_id))
@@ -109,12 +109,4 @@ async def close_position(position_id, exit_price, pnl_usd, pnl_pct, notes=""):
 
 
 async def log_event(event_type: str, message: str, mint=None, symbol=None, data=None):
-    now = datetime.now(timezone.utc).isoformat()
-    data_str = json.dumps(data) if data else None
-    async with aiosqlite.connect(DB_FILE) as db:
-        await db.execute("""
-            INSERT INTO journal (ts, event_type, mint, symbol, message, data)
-            VALUES (?, ?, ?, ?, ?, ?)
-        """, (now, event_type, mint, symbol, message, data_str))
-        await db.commit()
-
+    now = datetime.now(timezone.ut
