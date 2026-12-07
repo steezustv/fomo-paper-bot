@@ -151,6 +151,11 @@ async def discover_and_evaluate(session: aiohttp.ClientSession):
                     else:
                         token[key] = value
 
+            # Skip tokens with invalid price
+                if not token.get("price_usd") or token.get("price_usd") <= 0:
+                    logger.info(f"SKIP {symbol or mint}: invalid price")
+                    continue
+            
             result = full_evaluation(token, balance)
             symbol = result.get("symbol") or "UNKNOWN"
 
@@ -231,7 +236,7 @@ async def main_loop():
                     await status_report()
 
                 scan_counter += 1
-                await asyncio.sleep(300)  # Run every 5 minutes to respect free API limits
+                await asyncio.sleep(180)  # Check every 3 minutes to reduce rate limits
 
             except Exception as e:
                 logger.error(f"Main loop error: {e}")
