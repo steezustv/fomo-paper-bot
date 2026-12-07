@@ -26,11 +26,11 @@ def scanner_check(token: Dict) -> Tuple[bool, List[str]]:
     if h1_change > MAX_H1_CHANGE_PCT:
         reasons.append(f"1h change {h1_change:.0f}% > {MAX_H1_CHANGE_PCT}% (too extended)")
     
-    # Basic activity - temporarily disabled for testing
-    # buys = token.get("txns_1h_buys") or 0
-    # sells = token.get("txns_1h_sells") or 0
-    # if buys + sells < 10 and liq < 50000:
-    #     reasons.append("very low 1h activity")
+    # Basic activity
+    buys = token.get("txns_1h_buys") or 0
+    sells = token.get("txns_1h_sells") or 0
+    if buys + sells < 10 and liq < 50000:
+        reasons.append("very low 1h activity")
     
     passed = len(reasons) == 0
     return passed, reasons
@@ -49,7 +49,7 @@ def auditor_check(token: Dict) -> Tuple[bool, List[str]]:
     # - Solana RPC for mint/freeze authority
     # For now we pass basic and note it.
     
-    if token.get("liquidity_usd", 0) < 1000:
+    if token.get("liquidity_usd", 0) < 12000:
         reasons.append("liquidity too low for safe exit")
     
     # If we later add GoPlus or similar, put real checks here.
