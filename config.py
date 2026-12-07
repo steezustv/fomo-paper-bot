@@ -19,7 +19,7 @@ MAX_TOP10_PCT = 25.0               # Top 10 holders over this = kill
 MAX_H1_CHANGE_PCT = 1000.0         # Allow big moves during testing
 MIN_POOL_AGE_MIN = 10              # Too new = snipers
 MAX_POOL_AGE_HOURS = 48            # Very old for most strats
-MIN_SCORE = 40                     # Much lower score requirement
+MIN_SCORE = 20                     # Much lower score requirement
 
 # === AUDITOR ===
 HONEYPOT_TEST_USD = 5.0
