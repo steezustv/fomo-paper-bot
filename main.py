@@ -223,7 +223,7 @@ async def main_loop():
                     await status_report()
 
                 scan_counter += 1
-                await asyncio.sleep(30)  # Run every 30 seconds
+                await asyncio.sleep(120)  # Run every 2 minutes (more polite to free APIs)
 
             except Exception as e:
                 logger.error(f"Main loop error: {e}")
