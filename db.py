@@ -109,4 +109,4 @@ async def close_position(position_id, exit_price, pnl_usd, pnl_pct, notes=""):
 
 
 async def log_event(event_type: str, message: str, mint=None, symbol=None, data=None):
-    now = datetime.now(timezone.ut
+    now = datetime.now(timezone.utc)
