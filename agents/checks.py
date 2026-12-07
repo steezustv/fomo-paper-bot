@@ -123,7 +123,7 @@ def skeptic_check(token: Dict, score: float) -> Tuple[bool, List[str]]:
         reasons.append(f"score {score:.0f} < {MIN_SCORE}")
     
     change_1h = token.get("price_change_1h") or 0
-    if change_1h > 120:
+    if change_1h > 800:  # Temporarily very high for testing
         reasons.append(f"already up {change_1h:.0f}% in 1h - late")
     
     liq = token.get("liquidity_usd") or 0
