@@ -20,7 +20,7 @@ from config import (
 )
 from db import (
     init_db, get_balance, update_balance, open_position,
-    get_open_positions, close_position, log_event, get_recent_journal
+    get_open_positions, close_position, log_event
 )
 from data.fetchers import (
     get_new_solana_pools, get_trending_solana,
