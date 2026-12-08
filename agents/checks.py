@@ -49,7 +49,7 @@ def auditor_check(token: Dict) -> Tuple[bool, List[str]]:
     # - Solana RPC for mint/freeze authority
     # For now we pass basic and note it.
     
-    if token.get("liquidity_usd", 0) < 12000:
+    if token.get("liquidity_usd", 0) < 7000:
         reasons.append("liquidity too low for safe exit")
     
     # If we later add GoPlus or similar, put real checks here.
