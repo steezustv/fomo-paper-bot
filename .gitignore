@@ -1,6 +1,10 @@
 paper_desk.db
+paper_desk.db-wal
+paper_desk.db-shm
 __pycache__/
 *.pyc
 .env
 .venv/
 journal.jsonl
+KILL_SWITCH
+.pytest_cache/
