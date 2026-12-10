@@ -1,235 +1,171 @@
-"""
-Core agent checks based on the original rules.
-Returns structured pass/fail with reasons.
-"""
+"""Local scanner, score, skeptic, and sizer. On-chain gates live in strategy.gates."""
 
-import logging
-from typing import Dict, Any, List, Tuple
-from config import (
-    MIN_LIQUIDITY_USD, MAX_TOP10_PCT, MAX_H1_CHANGE_PCT,
-    MIN_POOL_AGE_MIN, MIN_SCORE, MAX_DEV_HOLD_PCT,
-    RISK_PER_TRADE_PCT, STOP_PCT, MAX_TICKET_USD, MIN_TICKET_USD
-)
+from __future__ import annotations
 
-logger = logging.getLogger(__name__)
+from datetime import datetime, timezone
+from typing import Any
+
+from config import Settings
+from risk.limits import size_order
+from strategy.exits import pool_age_minutes
 
 
-def scanner_check(token: Dict) -> Tuple[bool, List[str]]:
-    """Scanner agent - hard liquidity and activity filters."""
-    reasons = []
-    liq = token.get("liquidity_usd") or 0
-    h1_change = abs(token.get("price_change_1h") or 0)
-    
-    if liq < MIN_LIQUIDITY_USD:
-        reasons.append(f"liquidity ${liq:,.0f} < ${MIN_LIQUIDITY_USD:,}")
-    
-    if h1_change > MAX_H1_CHANGE_PCT:
-        reasons.append(f"1h change {h1_change:.0f}% > {MAX_H1_CHANGE_PCT}% (too extended)")
-    
-    # Basic activity
-    buys = token.get("txns_1h_buys") or 0
-    sells = token.get("txns_1h_sells") or 0
-    if buys + sells < 10 and liq < 50000:
-        reasons.append("very low 1h activity")
-    
-    passed = len(reasons) == 0
-    return passed, reasons
+def scanner_check(token: dict, settings: Settings, now: datetime | None = None) -> tuple[bool, list[str], str]:
+    now = now or datetime.now(timezone.utc)
+    reasons: list[str] = []
+    liq = token.get("liquidity_usd")
+    if liq is None:
+        return False, ["liquidity unknown"], "infra"
+    liq = float(liq or 0)
+    if liq < settings.min_liquidity_usd:
+        reasons.append(f"liquidity ${liq:,.0f} < ${settings.min_liquidity_usd:,.0f}")
+        return False, reasons, "liquidity"
+
+    change = token.get("price_change_1h")
+    if change is not None and abs(float(change)) > settings.max_h1_change_pct:
+        reasons.append(
+            f"1h change {abs(float(change)):.0f}% > {settings.max_h1_change_pct:.0f}% (too extended)"
+        )
+        return False, reasons, "extended"
+
+    age = pool_age_minutes(token.get("created_at"), now)
+    if age is None:
+        return False, ["pool age unknown"], "unknown_age"
+    if age < settings.min_pool_age_min:
+        return False, [f"pool age {age:.1f}m < {settings.min_pool_age_min:.0f}m"], "too_young"
+    if age > settings.max_pool_age_hours * 60.0:
+        return False, [f"pool age {age / 60:.1f}h > {settings.max_pool_age_hours:.0f}h"], "pool_age"
+
+    buys = token.get("txns_1h_buys")
+    sells = token.get("txns_1h_sells")
+    if buys is None and sells is None:
+        return False, ["no 1h transaction data"], "infra"
+    total_tx = int(buys or 0) + int(sells or 0)
+    if total_tx < settings.min_txns_1h and liq < settings.min_activity_liquidity_usd:
+        return False, ["very low 1h activity"], "activity"
+    return True, [], "ok"
 
 
-def auditor_check(token: Dict) -> Tuple[bool, List[str]]:
-    """
-    Auditor - basic safety.
-    Note: Full mint/freeze authority and honeypot checks require extra RPC calls.
-    We do what we can with free public data and flag limitations.
-    """
-    reasons = []
-    
-    # Placeholder for deeper checks. In production we would call:
-    # - GoPlus / RugCheck style endpoints if available for free
-    # - Solana RPC for mint/freeze authority
-    # For now we pass basic and note it.
-    
-    if token.get("liquidity_usd", 0) < 7000:
-        reasons.append("liquidity too low for safe exit")
-    
-    # If we later add GoPlus or similar, put real checks here.
-    passed = len(reasons) == 0
-    return passed, reasons
+def analyst_score(token: dict) -> tuple[float, dict]:
+    liq = float(token.get("liquidity_usd") or 0)
+    vol_1h = float(token.get("volume_1h") or 0)
+    buys = int(token.get("txns_1h_buys") or 0)
+    sells = int(token.get("txns_1h_sells") or 0)
+    change_1h = float(token.get("price_change_1h") or 0)
 
-
-def holder_watch_check(token: Dict) -> Tuple[bool, List[str]]:
-    """
-    Holder concentration.
-    Full top-10 and bundle detection needs extra data sources.
-    We approximate with available fields and are conservative.
-    """
-    reasons = []
-    
-    # Without full holder list we cannot do perfect top-10 %.
-    # We flag high FDV + low liq as potential concentration risk.
-    liq = token.get("liquidity_usd") or 0
-    fdv = token.get("fdv") or 0
-    if fdv > 0 and liq > 0 and (fdv / liq) > 50:
-        reasons.append("FDV/liquidity ratio very high (possible concentrated holdings)")
-    
-    passed = len(reasons) == 0
-    return passed, reasons
-
-
-def analyst_score(token: Dict) -> Tuple[float, Dict]:
-    """
-    Simple scoring inspired by the original Analyst agent.
-    Returns score 0-100 and breakdown.
-    """
-    liq = token.get("liquidity_usd") or 0
-    vol_1h = token.get("volume_1h") or 0
-    buys = token.get("txns_1h_buys") or 0
-    sells = token.get("txns_1h_sells") or 0
-    change_1h = token.get("price_change_1h") or 0
-    
-    # Liquidity component
-    liq_score = min(liq / 100000, 1.0) * 30  # up to 30 pts
-    
-    # Volume / activity
-    vol_score = min(vol_1h / 50000, 1.0) * 25
-    
-    # Buy pressure
+    liq_score = min(liq / 100_000.0, 1.0) * 30.0
+    vol_score = min(vol_1h / 50_000.0, 1.0) * 25.0
     total_tx = buys + sells
     buy_ratio = (buys / total_tx) if total_tx > 0 else 0.5
-    pressure_score = buy_ratio * 20
-    
-    # Not too extended
-    extension_penalty = 0
+    pressure_score = buy_ratio * 20.0
+    extension_penalty = 0.0
     if change_1h > 80:
-        extension_penalty = min((change_1h - 80) / 5, 15)
-    
-    score = max(0, min(100, liq_score + vol_score + pressure_score - extension_penalty + 15))  # base 15
-    
+        extension_penalty = min((change_1h - 80) / 5.0, 15.0)
+    score = max(0.0, min(100.0, liq_score + vol_score + pressure_score - extension_penalty + 15.0))
     breakdown = {
         "liquidity": round(liq_score, 1),
         "volume": round(vol_score, 1),
         "buy_pressure": round(pressure_score, 1),
         "extension_penalty": round(extension_penalty, 1),
-        "final": round(score, 1)
+        "final": round(score, 1),
     }
     return score, breakdown
 
 
-def skeptic_check(token: Dict, score: float) -> Tuple[bool, List[str]]:
-    """Skeptic - reasons NOT to take the trade."""
+def skeptic_check(token: dict, score: float, settings: Settings) -> tuple[bool, list[str], str]:
     reasons = []
-    
-    if score < MIN_SCORE:
-        reasons.append(f"score {score:.0f} < {MIN_SCORE}")
-    
-    change_1h = token.get("price_change_1h") or 0
-    if change_1h > 800:  # Temporarily very high for testing
-        reasons.append(f"already up {change_1h:.0f}% in 1h - late")
-    
-    liq = token.get("liquidity_usd") or 0
-    if liq < 25000 and change_1h > 50:
-        reasons.append("low liquidity + already moved")
-    
-    # More skeptical filters can be added
-    passed = len(reasons) == 0
-    return passed, reasons
+    if score < settings.min_score:
+        reasons.append(f"score {score:.0f} < {settings.min_score:.0f}")
+    change_1h = float(token.get("price_change_1h") or 0)
+    if change_1h > settings.late_h1_change_pct:
+        reasons.append(f"already up {change_1h:.0f}% in 1h")
+    liq = float(token.get("liquidity_usd") or 0)
+    if liq < settings.low_liq_skeptic_usd and change_1h > settings.low_liq_move_pct:
+        reasons.append("low liquidity and already moved")
+    if reasons:
+        code = "score" if score < settings.min_score else "skeptic"
+        return False, reasons, code
+    return True, [], "ok"
 
 
-def sizer(balance: float, token: Dict) -> Dict:
-    """
-    Position sizer following original math:
-    risk_amount = balance * (RISK_PER_TRADE_PCT / 100)
-    size = risk_amount / (STOP_PCT / 100)
-    """
-    risk_amount = balance * (RISK_PER_TRADE_PCT / 100.0)
-    size = risk_amount / (STOP_PCT / 100.0)
-    
-    # Caps
-    size = min(size, MAX_TICKET_USD)
-    size = max(size, 0)
-    
-    if size < MIN_TICKET_USD:
-        return {
-            "size_usd": 0,
-            "risk_usd": 0,
-            "reason": f"calculated size ${size:.2f} below minimum ${MIN_TICKET_USD}"
-        }
-    
-    stop_price = token["price_usd"] * (1 - STOP_PCT / 100.0)
-    
-    return {
-        "size_usd": round(size, 2),
-        "risk_usd": round(risk_amount, 2),
-        "stop_price": stop_price,
-        "stop_pct": STOP_PCT,
-        "reason": "ok"
-    }
-
-
-def full_evaluation(token: Dict, balance: float) -> Dict:
-    """
-    Run all agents and return a clear decision.
-    """
-    results = {
+def full_evaluation(
+    token: dict,
+    balance_usd: float,
+    settings: Settings,
+    *,
+    sol_price: float,
+    now: datetime | None = None,
+    live: bool = False,
+    balance_sol: float = 0.0,
+) -> dict[str, Any]:
+    """Run the local agents. On-chain safety gates are applied by the engine after this."""
+    now = now or datetime.now(timezone.utc)
+    symbol = token.get("symbol") or token.get("name") or "UNKNOWN"
+    results: dict[str, Any] = {
         "mint": token.get("mint") or token.get("base_token_address"),
-        "symbol": token.get("symbol") or token.get("name"),
+        "symbol": symbol,
         "name": token.get("name"),
         "price": token.get("price_usd"),
         "liquidity": token.get("liquidity_usd"),
         "passed": False,
-        "score": 0,
+        "score": 0.0,
         "size": None,
         "kill_reasons": [],
+        "reason_code": "ok",
         "pass_reasons": [],
-        "agent_results": {}
+        "agent_results": {},
     }
-    
-    # 1. Scanner
-    scan_ok, scan_reasons = scanner_check(token)
+
+    price = float(token.get("price_usd") or 0)
+    if price <= 0:
+        results["kill_reasons"].append("invalid price")
+        results["reason_code"] = "infra"
+        return results
+
+    scan_ok, scan_reasons, scan_code = scanner_check(token, settings, now)
     results["agent_results"]["scanner"] = {"passed": scan_ok, "reasons": scan_reasons}
     if not scan_ok:
-        results["kill_reasons"].extend(["Scanner: " + r for r in scan_reasons])
+        results["kill_reasons"].extend(f"Scanner: {reason}" for reason in scan_reasons)
+        results["reason_code"] = scan_code
         return results
-    
-    # 2. Auditor
-    aud_ok, aud_reasons = auditor_check(token)
-    results["agent_results"]["auditor"] = {"passed": aud_ok, "reasons": aud_reasons}
-    if not aud_ok:
-        results["kill_reasons"].extend(["Auditor: " + r for r in aud_reasons])
-        return results
-    
-    # 3. Holder Watch
-    hold_ok, hold_reasons = holder_watch_check(token)
-    results["agent_results"]["holder_watch"] = {"passed": hold_ok, "reasons": hold_reasons}
-    if not hold_ok:
-        results["kill_reasons"].extend(["HolderWatch: " + r for r in hold_reasons])
-        return results
-    
-    # 4. Analyst
+
     score, breakdown = analyst_score(token)
     results["score"] = score
     results["agent_results"]["analyst"] = {"score": score, "breakdown": breakdown}
-    
-    # 5. Skeptic
-    skep_ok, skep_reasons = skeptic_check(token, score)
+
+    skep_ok, skep_reasons, skep_code = skeptic_check(token, score, settings)
     results["agent_results"]["skeptic"] = {"passed": skep_ok, "reasons": skep_reasons}
     if not skep_ok:
-        results["kill_reasons"].extend(["Skeptic: " + r for r in skep_reasons])
+        results["kill_reasons"].extend(f"Skeptic: {reason}" for reason in skep_reasons)
+        results["reason_code"] = skep_code
         return results
-    
-    # 6. Sizer
-    size_info = sizer(balance, token)
-    results["size"] = size_info
-    results["agent_results"]["sizer"] = size_info
-    
-    if size_info["size_usd"] <= 0:
-        results["kill_reasons"].append("Sizer: " + size_info["reason"])
+
+    sized = size_order(
+        balance_usd,
+        price,
+        sol_price,
+        settings,
+        balance_sol=balance_sol,
+        live=live,
+    )
+    results["size"] = {
+        "size_usd": sized.size_usd,
+        "size_sol": sized.size_sol,
+        "stop_price": sized.stop_price,
+        "stop_pct": settings.stop_pct,
+        "reason": sized.reason,
+    }
+    results["agent_results"]["sizer"] = results["size"]
+    if not sized.ok:
+        results["kill_reasons"].append(f"Sizer: {sized.reason}")
+        results["reason_code"] = "size"
         return results
-    
-    # All passed
+
     results["passed"] = True
-    results["pass_reasons"].append(f"Score {score:.0f}")
-    results["pass_reasons"].append(f"Liquidity ${token.get('liquidity_usd', 0):,.0f}")
-    results["pass_reasons"].append(f"Size ${size_info['size_usd']:.2f} (risk ${size_info['risk_usd']:.2f})")
-    
+    results["reason_code"] = "pass"
+    results["pass_reasons"] = [
+        f"Score {score:.0f}",
+        f"Liquidity ${float(token.get('liquidity_usd') or 0):,.0f}",
+        f"Size ${sized.size_usd:.2f}",
+    ]
     return results

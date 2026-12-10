@@ -1,8 +1,4 @@
-requests==2.32.3
-aiohttp==3.10.10
+aiohttp==3.11.11
 aiosqlite==0.20.0
 python-dotenv==1.0.1
-pytz==2024.2
-schedule==1.2.2
-pandas==2.2.3
-websocket-client==1.8.0
+solders==0.26.0
