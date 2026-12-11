@@ -100,7 +100,7 @@ class Settings:
     max_consecutive_losses: int = 3
     min_sol_reserve: float = 0.03
 
-    min_liquidity_usd: float = 20_000.0
+    min_liquidity_usd: float = 9_000.0
     max_top10_pct: float = 30.0
     max_h1_change_pct: float = 100.0
     late_h1_change_pct: float = 80.0
@@ -214,7 +214,7 @@ def load_settings(environ: dict | None = None) -> Settings:
         daily_loss_limit_sol=env_float(env, "DAILY_LOSS_LIMIT_SOL", 0.1),
         max_consecutive_losses=env_int(env, "MAX_CONSECUTIVE_LOSSES", 3),
         min_sol_reserve=env_float(env, "MIN_SOL_RESERVE", 0.03),
-        min_liquidity_usd=env_float(env, "MIN_LIQUIDITY_USD", 20_000.0),
+        min_liquidity_usd=env_float(env, "MIN_LIQUIDITY_USD", 9_000.0),
         max_top10_pct=env_float(env, "MAX_TOP10_PCT", 30.0),
         max_h1_change_pct=env_float(env, "MAX_H1_CHANGE_PCT", 100.0),
         late_h1_change_pct=env_float(env, "LATE_H1_CHANGE_PCT", 80.0),
